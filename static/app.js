@@ -22,14 +22,6 @@ let nightStartActiveTs = 0;
 let delayMinutes = 0;
 let sessionClipsCount = 0;
 let activeFilter = "all";
-let ignoreSnoring = true;
-const snoreFilterBtn = document.getElementById("snoreFilterBtn");
-
-snoreFilterBtn.addEventListener("click", () => {
-  ignoreSnoring = !ignoreSnoring;
-  snoreFilterBtn.textContent = ignoreSnoring ? "Uključeno" : "Isključeno";
-  snoreFilterBtn.classList.toggle("active", ignoreSnoring);
-});
 
 const bars = new Array(28).fill(4);
 
@@ -229,10 +221,6 @@ async function renderRecordings() {
         </div>
       </div>
       <div class="clip-viz-wrap">
-        <div class="clip-legend">
-          <span class="legend-item"><span class="legend-dot dot-speech"></span>Govor</span>
-          <span class="legend-item"><span class="legend-dot dot-snore"></span>Hrkanje</span>
-        </div>
         <canvas class="clip-viz" width="300" height="44"></canvas>
       </div>
       <audio controls src="${url}"></audio>
@@ -334,12 +322,6 @@ function getSoundLevel() {
   const db = 20 * Math.log10(rms || 1e-5);
   return Math.max(0, Math.min(100, Math.round(((db + 60) / 55) * 100)));
 }
-
-function classifySound(analyserNode, sampleRate) {
-  const freq = new Uint8Array(analyserNode.frequencyBinCount);
-  analyserNode.getByteFrequencyData(freq);
-  const binHz = (sampleRate || 48000) / analyserNode.fftSize;
-
   const startBin = Math.max(1, Math.floor(80 / binHz));
   const snoreEnd = Math.floor(500 / binHz);
   const speechStart = Math.floor(650 / binHz);
@@ -363,11 +345,6 @@ function classifySound(analyserNode, sampleRate) {
 
   // Ako je većina realne energije iznad 650 Hz (ili centar tona iznad 700 Hz) -> govor, inače hrkanje
   return speechEnergy > snoreEnergy * 0.45 || centroidHz > 700 ? "speech" : "snore";
-}
-
-function isLikelySpeech() {
-  if (!ignoreSnoring) return true;
-  return classifySound(analyser, audioCtx.sampleRate) === "speech";
 }
 
 function startClipRecording() {
@@ -424,7 +401,7 @@ function monitorLoop() {
       nightStatus.textContent = `Odgoda aktivna (još ${leftMin} min)...`;
     } else {
       if (!isRecording) nightStatus.textContent = "Slušam tišinu...";
-      if (level >= threshold && isLikelySpeech()) {
+      if (level >= threshold) {
         lastLoudTime = now;
         if (level > currentClipPeak) currentClipPeak = level;
         if (!isRecording) startClipRecording();
@@ -582,13 +559,7 @@ function attachClipVisualizer(audioEl, canvasEl) {
       const x = i * (barW + gap);
       const y = (h - barH) / 2;
 
-      if (bar.type === "speech") {
-        cCtx.fillStyle = "#38bdf8"; // Plava - govor
-      } else if (bar.type === "snore") {
-        cCtx.fillStyle = "#fbbf24"; // Zlatna - hrkanje
-      } else {
-        cCtx.fillStyle = "rgba(148, 163, 184, 0.22)";
-      }
+      cCtx.fillStyle = bar.type === "active" ? "#38bdf8" : "rgba(148, 163, 184, 0.22)";
 
       cCtx.beginPath();
       cCtx.roundRect(x, y, barW, barH, 3);
@@ -613,10 +584,7 @@ function attachClipVisualizer(audioEl, canvasEl) {
     const db = 20 * Math.log10(rms || 1e-5);
     const level = Math.max(4, Math.min(100, Math.round(((db + 60) / 55) * 100)));
 
-    let type = "idle";
-    if (level > 12) {
-      type = classifySound(clipAnalyser, playbackCtx.sampleRate);
-    }
+    const type = level > 12 ? "active" : "idle";
 
     history.shift();
     history.push({ h: level, type });
