@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="bs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>SleepTalk</title>
+  <link rel="manifest" href="/static/manifest.json" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <main class="container">
+    <header>
+      <h1>SleepTalk</h1>
+      <p class="subtitle">Snima samo kad progovoriš u snu</p>
+    </header>
+
+    <section class="card control-card">
+      <div class="meter-row">
+        <span>Nivo zvuka</span>
+        <span id="levelValue">0%</span>
+      </div>
+      <div class="meter-bar">
+        <div id="meterFill" class="meter-fill"></div>
+        <div id="thresholdMarker" class="threshold-marker"></div>
+      </div>
+
+      <label class="slider-label" for="thresholdSlider">
+        <span>Prag osjetljivosti (niže = osjetljivije)</span>
+        <strong id="thresholdValue">50%</strong>
+      </label>
+      <input id="thresholdSlider" type="range" min="15" max="90" value="50" />
+
+      <div class="buttons">
+        <button id="startBtn" class="btn primary">Pokreni noćno slušanje</button>
+        <button id="testMicBtn" class="btn secondary">Testiraj mikrofon</button>
+      </div>
+      <p id="statusText" class="status">Spremno. Priključi iPhone na punjač prije spavanja.</p>
+    </section>
+
+    <section class="card">
+      <div class="list-header">
+        <h2>Snimci</h2>
+        <button id="clearAllBtn" class="btn-text">Obriši sve</button>
+      </div>
+      <div id="recordingsList" class="recordings-list">
+        <p class="empty">Još nema snimaka.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Potpuno crni OLED noćni ekran -->
+  <div id="nightOverlay" class="night-overlay hidden">
+    <div class="night-top">
+      <div id="nightClock" class="night-clock">00:00</div>
+      <div id="nightStatus" class="night-status">Slušam tišinu...</div>
+    </div>
+    <button id="stopNightBtn" class="btn stop-night">Zaustavi snimanje</button>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
