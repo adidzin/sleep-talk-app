@@ -322,31 +322,7 @@ function getSoundLevel() {
   const db = 20 * Math.log10(rms || 1e-5);
   return Math.max(0, Math.min(100, Math.round(((db + 60) / 55) * 100)));
 }
-  const startBin = Math.max(1, Math.floor(80 / binHz));
-  const snoreEnd = Math.floor(500 / binHz);
-  const speechStart = Math.floor(650 / binHz);
-  const endBin = Math.min(freq.length - 1, Math.floor(3500 / binHz));
-
-  let snoreEnergy = 0;
-  let speechEnergy = 0;
-  let weightedFreq = 0;
-  let totalEnergy = 0;
-
-  for (let i = startBin; i <= endBin; i++) {
-    // Pretvara dB vrijednost (0-255) u realnu linearnu energiju zvuka
-    const energy = Math.pow(10, (freq[i] - 255) / 36);
-    if (i <= snoreEnd) snoreEnergy += energy;
-    if (i >= speechStart) speechEnergy += energy;
-    weightedFreq += energy * (i * binHz);
-    totalEnergy += energy;
-  }
-
-  const centroidHz = totalEnergy > 0 ? weightedFreq / totalEnergy : 0;
-
-  // Ako je većina realne energije iznad 650 Hz (ili centar tona iznad 700 Hz) -> govor, inače hrkanje
-  return speechEnergy > snoreEnergy * 0.45 || centroidHz > 700 ? "speech" : "snore";
-}
-
+  
 function startClipRecording() {
   if (isRecording || !micStream) return;
   const mimeType = getSupportedMimeType();
