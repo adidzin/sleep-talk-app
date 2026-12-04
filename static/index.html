@@ -2,7 +2,7 @@
 <html lang="bs">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="apple-touch-icon" sizes="180x180" href="/static/icon.png" />
@@ -11,52 +11,132 @@
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
-  <main class="container">
-    <header>
-      <h1>SleepTalk</h1>
-      <p class="subtitle">Snima samo kad progovoriš u snu</p>
+  <div class="bg-glow"></div>
+
+  <main class="app-shell">
+    <header class="top-bar">
+      <div>
+        <h1>SleepTalk</h1>
+        <p class="subtitle">Pametni noćni snimač govora</p>
+      </div>
+      <span id="liveBadge" class="badge">Spremno</span>
     </header>
 
-    <section class="card control-card">
-      <div class="meter-row">
-        <span>Nivo zvuka</span>
-        <span id="levelValue">0%</span>
-      </div>
-      <div class="meter-bar">
-        <div id="meterFill" class="meter-fill"></div>
-        <div id="thresholdMarker" class="threshold-marker"></div>
+    <!-- TAB 1: SNIMANJE -->
+    <section id="tab-record" class="tab-panel active">
+      <div class="glass-card visualizer-card">
+        <div class="card-row">
+          <span class="label">Nivo zvuka u sobi</span>
+          <span id="levelValue" class="value-pill">0%</span>
+        </div>
+
+        <canvas id="waveformCanvas" width="320" height="90"></canvas>
+
+        <div class="slider-header">
+          <span>Prag aktivacije</span>
+          <strong id="thresholdValue">50%</strong>
+        </div>
+        <input id="thresholdSlider" type="range" min="15" max="90" value="50" />
+
+        <div class="quick-actions">
+          <button id="testMicBtn" class="btn glass-btn">Testiraj mikrofon</button>
+          <button id="calibrateBtn" class="btn glass-btn">Kalibriši (5s)</button>
+        </div>
       </div>
 
-      <label class="slider-label" for="thresholdSlider">
-        <span>Prag osjetljivosti (niže = osjetljivije)</span>
-        <strong id="thresholdValue">50%</strong>
-      </label>
-      <input id="thresholdSlider" type="range" min="15" max="90" value="50" />
-
-      <div class="buttons">
-        <button id="startBtn" class="btn primary">Pokreni noćno slušanje</button>
-        <button id="testMicBtn" class="btn secondary">Testiraj mikrofon</button>
+      <div class="glass-card">
+        <div class="card-row">
+          <span class="label">Odgoda početka (dok zaspiš)</span>
+        </div>
+        <div class="delay-chips" id="delayChips">
+          <button class="chip active" data-min="0">Odmah</button>
+          <button class="chip" data-min="10">10 min</button>
+          <button class="chip" data-min="20">20 min</button>
+          <button class="chip" data-min="30">30 min</button>
+        </div>
       </div>
-      <p id="statusText" class="status">Spremno. Priključi iPhone na punjač prije spavanja.</p>
+
+      <button id="startBtn" class="btn primary-cta">
+        <span class="cta-dot"></span>
+        Pokreni noćno slušanje
+      </button>
+      <p id="statusText" class="status-hint">Priključi iPhone na punjač i stavi ga pored kreveta.</p>
     </section>
 
-    <section class="card">
-      <div class="list-header">
-        <h2>Snimci</h2>
-        <button id="clearAllBtn" class="btn-text">Obriši sve</button>
+    <!-- TAB 2: SNIMCI -->
+    <section id="tab-recordings" class="tab-panel">
+      <div class="recordings-toolbar">
+        <div class="filter-pills">
+          <button class="chip active" data-filter="all">Svi</button>
+          <button class="chip" data-filter="fav">Favoriti</button>
+        </div>
+        <button id="clearAllBtn" class="btn-danger-text">Obriši sve</button>
       </div>
+
       <div id="recordingsList" class="recordings-list">
         <p class="empty">Još nema snimaka.</p>
       </div>
     </section>
+
+    <!-- TAB 3: STATISTIKA -->
+    <section id="tab-stats" class="tab-panel">
+      <div class="stats-grid">
+        <div class="glass-card stat-box">
+          <span class="stat-label">Ukupno klipova</span>
+          <strong id="statTotalClips" class="stat-number">0</strong>
+        </div>
+        <div class="glass-card stat-box">
+          <span class="stat-label">Ukupno govora</span>
+          <strong id="statTotalTime" class="stat-number">0s</strong>
+        </div>
+        <div class="glass-card stat-box">
+          <span class="stat-label">Najglasniji klip</span>
+          <strong id="statMaxPeak" class="stat-number">0%</strong>
+        </div>
+        <div class="glass-card stat-box">
+          <span class="stat-label">Favoriti</span>
+          <strong id="statFavs" class="stat-number">0</strong>
+        </div>
+      </div>
+
+      <div class="glass-card">
+        <div class="card-row">
+          <span class="label">Aktivnost po satima (noć)</span>
+        </div>
+        <div id="hourChart" class="hour-chart"></div>
+      </div>
+    </section>
   </main>
 
-  <!-- Potpuno crni OLED noćni ekran -->
+  <!-- DONJA iOS NAVIGACIJA -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="tab-record">
+      <span class="nav-icon">🎙️</span>
+      <span>Snimanje</span>
+    </button>
+    <button class="nav-btn" data-tab="tab-recordings">
+      <span class="nav-icon">🎧</span>
+      <span>Snimci</span>
+    </button>
+    <button class="nav-btn" data-tab="tab-stats">
+      <span class="nav-icon">📊</span>
+      <span>Statistika</span>
+    </button>
+  </nav>
+
+  <!-- OLED CRNI NOĆNI EKRAN -->
   <div id="nightOverlay" class="night-overlay hidden">
-    <div class="night-top">
+    <div class="night-header">
       <div id="nightClock" class="night-clock">00:00</div>
-      <div id="nightStatus" class="night-status">Slušam tišinu...</div>
+      <div id="nightSessionTime" class="night-session">Sesija: 00:00:00</div>
     </div>
+
+    <div class="night-center">
+      <div id="nightPulse" class="night-pulse"></div>
+      <div id="nightStatus" class="night-status">Slušam tišinu...</div>
+      <div id="nightClipsCount" class="night-clips">Uhvaćeno klipova: 0</div>
+    </div>
+
     <button id="stopNightBtn" class="btn stop-night">Zaustavi snimanje</button>
   </div>
 
