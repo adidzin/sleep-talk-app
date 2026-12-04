@@ -335,26 +335,39 @@ function getSoundLevel() {
   return Math.max(0, Math.min(100, Math.round(((db + 60) / 55) * 100)));
 }
 
+function classifySound(analyserNode, sampleRate) {
+  const freq = new Uint8Array(analyserNode.frequencyBinCount);
+  analyserNode.getByteFrequencyData(freq);
+  const binHz = (sampleRate || 48000) / analyserNode.fftSize;
+
+  const startBin = Math.max(1, Math.floor(80 / binHz));
+  const snoreEnd = Math.floor(500 / binHz);
+  const speechStart = Math.floor(650 / binHz);
+  const endBin = Math.min(freq.length - 1, Math.floor(3500 / binHz));
+
+  let snoreEnergy = 0;
+  let speechEnergy = 0;
+  let weightedFreq = 0;
+  let totalEnergy = 0;
+
+  for (let i = startBin; i <= endBin; i++) {
+    // Pretvara dB vrijednost (0-255) u realnu linearnu energiju zvuka
+    const energy = Math.pow(10, (freq[i] - 255) / 36);
+    if (i <= snoreEnd) snoreEnergy += energy;
+    if (i >= speechStart) speechEnergy += energy;
+    weightedFreq += energy * (i * binHz);
+    totalEnergy += energy;
+  }
+
+  const centroidHz = totalEnergy > 0 ? weightedFreq / totalEnergy : 0;
+
+  // Ako je većina realne energije iznad 650 Hz (ili centar tona iznad 700 Hz) -> govor, inače hrkanje
+  return speechEnergy > snoreEnergy * 0.45 || centroidHz > 700 ? "speech" : "snore";
+}
+
 function isLikelySpeech() {
   if (!ignoreSnoring) return true;
-  const freq = new Uint8Array(analyser.frequencyBinCount);
-  analyser.getByteFrequencyData(freq);
-  const binHz = (audioCtx.sampleRate || 48000) / analyser.fftSize;
-
-  const lowStart = Math.max(1, Math.floor(60 / binHz));
-  const lowEnd = Math.floor(250 / binHz);
-  const midStart = Math.floor(300 / binHz);
-  const midEnd = Math.min(freq.length - 1, Math.floor(3000 / binHz));
-
-  let lowSum = 0;
-  for (let i = lowStart; i <= lowEnd; i++) lowSum += freq[i];
-  const lowAvg = lowSum / Math.max(1, lowEnd - lowStart + 1);
-
-  let midSum = 0;
-  for (let i = midStart; i <= midEnd; i++) midSum += freq[i];
-  const midAvg = midSum / Math.max(1, midEnd - midStart + 1);
-
-  return midAvg >= lowAvg * 0.45 && midAvg > 8;
+  return classifySound(analyser, audioCtx.sampleRate) === "speech";
 }
 
 function startClipRecording() {
@@ -588,8 +601,6 @@ function attachClipVisualizer(audioEl, canvasEl) {
   function tick() {
     if (audioEl.paused || audioEl.ended) return;
 
-    const freq = new Uint8Array(clipAnalyser.frequencyBinCount);
-    clipAnalyser.getByteFrequencyData(freq);
     const timeData = new Uint8Array(clipAnalyser.fftSize);
     clipAnalyser.getByteTimeDomainData(timeData);
 
@@ -602,23 +613,9 @@ function attachClipVisualizer(audioEl, canvasEl) {
     const db = 20 * Math.log10(rms || 1e-5);
     const level = Math.max(4, Math.min(100, Math.round(((db + 60) / 55) * 100)));
 
-    const binHz = (playbackCtx.sampleRate || 48000) / clipAnalyser.fftSize;
-    const lowStart = Math.max(1, Math.floor(60 / binHz));
-    const lowEnd = Math.floor(250 / binHz);
-    const midStart = Math.floor(300 / binHz);
-    const midEnd = Math.min(freq.length - 1, Math.floor(3000 / binHz));
-
-    let lowSum = 0;
-    for (let i = lowStart; i <= lowEnd; i++) lowSum += freq[i];
-    const lowAvg = lowSum / Math.max(1, lowEnd - lowStart + 1);
-
-    let midSum = 0;
-    for (let i = midStart; i <= midEnd; i++) midSum += freq[i];
-    const midAvg = midSum / Math.max(1, midEnd - midStart + 1);
-
     let type = "idle";
     if (level > 12) {
-      type = midAvg >= lowAvg * 0.45 && midAvg > 8 ? "speech" : "snore";
+      type = classifySound(clipAnalyser, playbackCtx.sampleRate);
     }
 
     history.shift();
