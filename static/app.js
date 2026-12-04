@@ -228,6 +228,13 @@ async function renderRecordings() {
           ${item.peakLevel ? `<span class="mini-pill">Max ${item.peakLevel}%</span>` : ""}
         </div>
       </div>
+      <div class="clip-viz-wrap">
+        <div class="clip-legend">
+          <span class="legend-item"><span class="legend-dot dot-speech"></span>Govor</span>
+          <span class="legend-item"><span class="legend-dot dot-snore"></span>Hrkanje</span>
+        </div>
+        <canvas class="clip-viz" width="300" height="44"></canvas>
+      </div>
       <audio controls src="${url}"></audio>
       <div class="recording-actions">
         <button class="action-link ${item.favorite ? "fav-active" : ""}" data-fav="${item.id}">
@@ -239,6 +246,7 @@ async function renderRecordings() {
         </div>
       </div>
     `;
+    attachClipVisualizer(div.querySelector("audio"), div.querySelector(".clip-viz"));
     div.querySelector("[data-fav]").addEventListener("click", () => toggleFavorite(item.id));
     div.querySelector("[data-del]").addEventListener("click", () => deleteRecording(item.id));
     recordingsList.appendChild(div);
@@ -540,3 +548,106 @@ document.addEventListener("gestureend", (e) => e.preventDefault());
 document.addEventListener("touchmove", (e) => {
   if (e.touches.length > 1) e.preventDefault();
 }, { passive: false });
+
+let playbackCtx = null;
+
+function attachClipVisualizer(audioEl, canvasEl) {
+  const cCtx = canvasEl.getContext("2d");
+  const history = Array.from({ length: 36 }, () => ({ h: 4, type: "idle" }));
+  let clipAnalyser = null;
+  let rafId = null;
+
+  function draw() {
+    const w = canvasEl.width;
+    const h = canvasEl.height;
+    cCtx.clearRect(0, 0, w, h);
+    const barW = (w / history.length) * 0.62;
+    const gap = (w / history.length) * 0.38;
+
+    history.forEach((bar, i) => {
+      const barH = Math.max(4, (bar.h / 100) * (h - 8));
+      const x = i * (barW + gap);
+      const y = (h - barH) / 2;
+
+      if (bar.type === "speech") {
+        cCtx.fillStyle = "#38bdf8"; // Plava - govor
+      } else if (bar.type === "snore") {
+        cCtx.fillStyle = "#fbbf24"; // Zlatna - hrkanje
+      } else {
+        cCtx.fillStyle = "rgba(148, 163, 184, 0.22)";
+      }
+
+      cCtx.beginPath();
+      cCtx.roundRect(x, y, barW, barH, 3);
+      cCtx.fill();
+    });
+  }
+
+  draw();
+
+  function tick() {
+    if (audioEl.paused || audioEl.ended) return;
+
+    const freq = new Uint8Array(clipAnalyser.frequencyBinCount);
+    clipAnalyser.getByteFrequencyData(freq);
+    const timeData = new Uint8Array(clipAnalyser.fftSize);
+    clipAnalyser.getByteTimeDomainData(timeData);
+
+    let sum = 0;
+    for (let i = 0; i < timeData.length; i++) {
+      const norm = (timeData[i] - 128) / 128;
+      sum += norm * norm;
+    }
+    const rms = Math.sqrt(sum / timeData.length);
+    const db = 20 * Math.log10(rms || 1e-5);
+    const level = Math.max(4, Math.min(100, Math.round(((db + 60) / 55) * 100)));
+
+    const binHz = (playbackCtx.sampleRate || 48000) / clipAnalyser.fftSize;
+    const lowStart = Math.max(1, Math.floor(60 / binHz));
+    const lowEnd = Math.floor(250 / binHz);
+    const midStart = Math.floor(300 / binHz);
+    const midEnd = Math.min(freq.length - 1, Math.floor(3000 / binHz));
+
+    let lowSum = 0;
+    for (let i = lowStart; i <= lowEnd; i++) lowSum += freq[i];
+    const lowAvg = lowSum / Math.max(1, lowEnd - lowStart + 1);
+
+    let midSum = 0;
+    for (let i = midStart; i <= midEnd; i++) midSum += freq[i];
+    const midAvg = midSum / Math.max(1, midEnd - midStart + 1);
+
+    let type = "idle";
+    if (level > 12) {
+      type = midAvg >= lowAvg * 0.45 && midAvg > 8 ? "speech" : "snore";
+    }
+
+    history.shift();
+    history.push({ h: level, type });
+    draw();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  audioEl.addEventListener("play", async () => {
+    document.querySelectorAll(".recording-item audio").forEach((other) => {
+      if (other !== audioEl && !other.paused) other.pause();
+    });
+
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!playbackCtx) playbackCtx = new AudioContextClass();
+    if (playbackCtx.state === "suspended") await playbackCtx.resume();
+
+    if (!clipAnalyser) {
+      const source = playbackCtx.createMediaElementSource(audioEl);
+      clipAnalyser = playbackCtx.createAnalyser();
+      clipAnalyser.fftSize = 1024;
+      source.connect(clipAnalyser);
+      clipAnalyser.connect(playbackCtx.destination);
+    }
+
+    cancelAnimationFrame(rafId);
+    tick();
+  });
+
+  audioEl.addEventListener("pause", () => cancelAnimationFrame(rafId));
+  audioEl.addEventListener("ended", () => cancelAnimationFrame(rafId));
+}

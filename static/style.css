@@ -522,3 +522,45 @@ button, input, a {
   padding-top: 12px;
   border-top: 1px solid rgba(255, 255, 255, 0.07);
 }
+
+.clip-viz-wrap {
+  background: rgba(7, 9, 16, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  padding: 8px 10px 6px;
+  margin-bottom: 10px;
+}
+
+.clip-legend {
+  display: flex;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legend-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.dot-speech {
+  background: #38bdf8;
+}
+
+.dot-snore {
+  background: #fbbf24;
+}
+
+.clip-viz {
+  width: 100%;
+  height: 44px;
+  display: block;
+}
