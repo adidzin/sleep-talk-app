@@ -103,10 +103,14 @@ function drawWaveform(level) {
     const x = i * (barWidth + gap);
     const y = (h - barH) / 2;
 
-    ctx.fillStyle = val >= threshold ? "#f43f5e" : "#6366f1";
+    const isHot = val >= threshold;
+    ctx.fillStyle = isHot ? "#ec4899" : "#22d3ee";
+    ctx.shadowColor = isHot ? "#ec4899" : "#22d3ee";
+    ctx.shadowBlur = isHot ? 14 : 8;
     ctx.beginPath();
     ctx.roundRect(x, y, barWidth, barH, 4);
     ctx.fill();
+    ctx.shadowBlur = 0;
   });
 
   // Linija praga
