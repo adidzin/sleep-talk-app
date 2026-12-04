@@ -22,6 +22,14 @@ let nightStartActiveTs = 0;
 let delayMinutes = 0;
 let sessionClipsCount = 0;
 let activeFilter = "all";
+let ignoreSnoring = true;
+const snoreFilterBtn = document.getElementById("snoreFilterBtn");
+
+snoreFilterBtn.addEventListener("click", () => {
+  ignoreSnoring = !ignoreSnoring;
+  snoreFilterBtn.textContent = ignoreSnoring ? "Uključeno" : "Isključeno";
+  snoreFilterBtn.classList.toggle("active", ignoreSnoring);
+});
 
 const bars = new Array(28).fill(4);
 
@@ -319,6 +327,28 @@ function getSoundLevel() {
   return Math.max(0, Math.min(100, Math.round(((db + 60) / 55) * 100)));
 }
 
+function isLikelySpeech() {
+  if (!ignoreSnoring) return true;
+  const freq = new Uint8Array(analyser.frequencyBinCount);
+  analyser.getByteFrequencyData(freq);
+  const binHz = (audioCtx.sampleRate || 48000) / analyser.fftSize;
+
+  const lowStart = Math.max(1, Math.floor(60 / binHz));
+  const lowEnd = Math.floor(250 / binHz);
+  const midStart = Math.floor(300 / binHz);
+  const midEnd = Math.min(freq.length - 1, Math.floor(3000 / binHz));
+
+  let lowSum = 0;
+  for (let i = lowStart; i <= lowEnd; i++) lowSum += freq[i];
+  const lowAvg = lowSum / Math.max(1, lowEnd - lowStart + 1);
+
+  let midSum = 0;
+  for (let i = midStart; i <= midEnd; i++) midSum += freq[i];
+  const midAvg = midSum / Math.max(1, midEnd - midStart + 1);
+
+  return midAvg >= lowAvg * 0.45 && midAvg > 8;
+}
+
 function startClipRecording() {
   if (isRecording || !micStream) return;
   const mimeType = getSupportedMimeType();
@@ -373,7 +403,7 @@ function monitorLoop() {
       nightStatus.textContent = `Odgoda aktivna (još ${leftMin} min)...`;
     } else {
       if (!isRecording) nightStatus.textContent = "Slušam tišinu...";
-      if (level >= threshold) {
+      if (level >= threshold && isLikelySpeech()) {
         lastLoudTime = now;
         if (level > currentClipPeak) currentClipPeak = level;
         if (!isRecording) startClipRecording();
